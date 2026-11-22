@@ -859,7 +859,7 @@
      u->buffering = plcf->upstream.buffering;
  
      u->pipe = ngx_pcalloc(r->pool, sizeof(ngx_event_pipe_t));
-@@ -316,21 +333,100 @@
+@@ -316,21 +333,98 @@
  }
  
  
@@ -951,16 +951,14 @@
      ngx_list_part_t              *part;
 +#if (NGX_HTTP_PROXY_FILTER)
 +    ngx_table_elt_t              *header, *th;
++    ngx_uint_t                    method_set;
 +#else
      ngx_table_elt_t              *header;
-+#endif
-+#if (NGX_HTTP_PROXY_FILTER)
-+    ngx_uint_t                    method_set;
 +#endif
      ngx_http_upstream_t          *u;
      ngx_http_proxy_v2_ctx_t      *ctx;
      ngx_http_script_code_pt       code;
-@@ -363,6 +459,10 @@
+@@ -363,6 +457,10 @@
          method = r->method_name;
      }
  
@@ -971,7 +969,7 @@
      ctx = ngx_http_get_module_ctx(r, ngx_http_proxy_v2_module);
  
      if (method.len == 4
-@@ -374,9 +474,35 @@
+@@ -374,9 +472,35 @@
      len = sizeof(ngx_http_proxy_v2_connection_start) - 1
            + sizeof(ngx_http_proxy_v2_frame_t);             /* headers frame */
  
@@ -1007,7 +1005,7 @@
  
      if ((method.len == 3 && ngx_strncmp(method.data, "GET", 3) == 0)
          || (method.len == 4 && ngx_strncmp(method.data, "POST", 4) == 0))
-@@ -395,6 +521,8 @@
+@@ -395,6 +519,8 @@
          tmp_len = method.len;
      }
  
@@ -1016,7 +1014,7 @@
      /* :scheme header */
  
      len += 1;
-@@ -500,6 +628,24 @@
+@@ -500,6 +626,24 @@
          ctx->ctx.internal_body_length = r->headers_in.content_length_n;
      }
  
@@ -1041,7 +1039,7 @@
      le.ip = headers->lengths->elts;
      le.request = r;
      le.flushed = 1;
-@@ -514,9 +660,20 @@
+@@ -514,9 +658,20 @@
          }
          le.ip += sizeof(uintptr_t);
  
@@ -1062,7 +1060,7 @@
  
          if (key_len > NGX_HTTP_V2_MAX_FIELD) {
              ngx_log_error(NGX_LOG_ERR, r->connection->log, 0,
-@@ -532,6 +689,7 @@
+@@ -532,6 +687,7 @@
  
          headers_len += 1 + NGX_HTTP_V2_INT_OCTETS + key_len
                           + NGX_HTTP_V2_INT_OCTETS + val_len;
@@ -1070,7 +1068,7 @@
  
          if (tmp_len < key_len) {
              tmp_len = key_len;
-@@ -542,7 +700,122 @@
+@@ -542,7 +698,122 @@
          }
      }
  
@@ -1193,7 +1191,7 @@
  
      if (plcf->upstream.pass_request_headers) {
          part = &r->headers_in.headers.part;
-@@ -580,6 +853,19 @@
+@@ -580,6 +851,19 @@
                  return NGX_ERROR;
              }
  
@@ -1213,7 +1211,7 @@
              len += 1 + NGX_HTTP_V2_INT_OCTETS + header[i].key.len
                       + NGX_HTTP_V2_INT_OCTETS + header[i].value.len;
  
-@@ -590,8 +876,141 @@
+@@ -590,8 +874,141 @@
              if (tmp_len < header[i].value.len) {
                  tmp_len = header[i].value.len;
              }
@@ -1357,7 +1355,7 @@
  
      /* continuation frames */
  
-@@ -612,12 +1031,15 @@
+@@ -612,12 +1029,15 @@
      cl->buf = b;
      cl->next = NULL;
  
@@ -1373,7 +1371,7 @@
      val_tmp = tmp + 2 * tmp_len;
  
      /* connection preface */
-@@ -678,6 +1100,19 @@
+@@ -678,6 +1098,19 @@
                         "http proxy header: \":scheme: http\"");
      }
  
@@ -1393,7 +1391,7 @@
      if (plcf->proxy_lengths && ctx->ctx.vars.uri.len) {
  
          *b->last++ = ngx_http_v2_inc_indexed(NGX_HTTP_V2_PATH_INDEX);
-@@ -730,11 +1165,57 @@
+@@ -730,11 +1163,57 @@
                         val_tmp);
      }
  
@@ -1451,7 +1449,7 @@
  
      ngx_memzero(&e, sizeof(ngx_http_script_engine_t));
  
-@@ -877,6 +1358,8 @@
+@@ -877,6 +1356,8 @@
  #endif
          }
      }
@@ -1460,7 +1458,7 @@
  
      /* update headers frame length */
  
-@@ -1428,8 +1911,14 @@
+@@ -1428,8 +1909,14 @@
      u_char                         *pos;
      ngx_str_t                      *status_line;
      ngx_int_t                       rc, status;
@@ -1475,7 +1473,7 @@
      ngx_http_upstream_t            *u;
      ngx_http_proxy_v2_ctx_t        *ctx;
      ngx_http_upstream_header_t     *hh;
-@@ -1652,6 +2141,8 @@
+@@ -1652,6 +2139,8 @@
                      continue;
                  }
  
@@ -1484,7 +1482,7 @@
                  hh = ngx_hash_find(&umcf->headers_in_hash, h->hash,
                                     h->lowcase_key, h->key.len);
  
-@@ -1662,6 +2153,7 @@
+@@ -1662,6 +2151,7 @@
                          return rc;
                      }
                  }
@@ -1492,7 +1490,7 @@
  
                  continue;
              }
-@@ -1683,6 +2175,46 @@
+@@ -1683,6 +2173,46 @@
                      ctx->status = 0;
                      return NGX_HTTP_UPSTREAM_EARLY_HINTS;
                  }
@@ -1539,7 +1537,7 @@
  
                  if (ctx->end_stream
                      && ctx->in == NULL
-@@ -1771,6 +2303,9 @@
+@@ -1771,6 +2301,9 @@
      ngx_int_t                 rc;
      ngx_buf_t                *b, *buf;
      ngx_chain_t              *cl, **ll;
@@ -1549,7 +1547,7 @@
      ngx_http_upstream_t      *u;
      ngx_http_proxy_v2_ctx_t  *ctx;
  
-@@ -1792,6 +2327,10 @@
+@@ -1792,6 +2325,10 @@
      for (cl = u->out_bufs, ll = &u->out_bufs; cl; cl = cl->next) {
          ll = &cl->next;
      }
@@ -1560,7 +1558,7 @@
  
      for ( ;; ) {
  
-@@ -1850,6 +2389,15 @@
+@@ -1850,6 +2387,15 @@
          }
  
          if (rc == NGX_AGAIN) {
@@ -1576,7 +1574,7 @@
              return NGX_AGAIN;
          }
  
-@@ -1857,6 +2405,12 @@
+@@ -1857,6 +2403,12 @@
  
          return NGX_ERROR;
      }
@@ -1589,7 +1587,7 @@
  
      return NGX_OK;
  }
-@@ -1868,6 +2422,9 @@
+@@ -1868,6 +2420,9 @@
      ngx_int_t                 rc;
      ngx_buf_t                *buf, **prev;
      ngx_chain_t              *cl;
@@ -1599,7 +1597,7 @@
      ngx_http_request_t       *r;
      ngx_http_proxy_v2_ctx_t  *ctx;
  
-@@ -1884,6 +2441,10 @@
+@@ -1884,6 +2439,10 @@
  
      buf = NULL;
      prev = &b->shadow;
@@ -1610,7 +1608,7 @@
  
      ngx_log_debug1(NGX_LOG_DEBUG_HTTP, r->connection->log, 0,
                     "http proxy filter bytes:%z", b->last - b->pos);
-@@ -1975,6 +2536,16 @@
+@@ -1975,6 +2534,16 @@
  
          ngx_log_debug2(NGX_LOG_DEBUG_EVENT, p->log, 0,
                         "input buf %p %z", buf->pos, buf->last - buf->pos);
@@ -1627,7 +1625,7 @@
  
          return NGX_OK;
      }
-@@ -4292,6 +4863,7 @@
+@@ -4292,6 +4861,7 @@
      ngx_log_debug0(NGX_LOG_DEBUG_HTTP, c->log, 0,
                     "http proxy cleanup");
  #endif
@@ -1635,7 +1633,7 @@
      return;
  }
  
-@@ -4310,5 +4882,10 @@
+@@ -4310,5 +4880,10 @@
  {
      ngx_log_debug0(NGX_LOG_DEBUG_HTTP, r->connection->log, 0,
                     "finalize proxy http2 request");
