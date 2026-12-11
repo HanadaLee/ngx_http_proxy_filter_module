@@ -22,6 +22,11 @@ fi
 
 have=NGX_HTTP_PROXY_FILTER . auto/have
 
+if [ "${NGX_EXT:-}" != NO ] && grep -q '^ngx_int_t ngx_http_upstream_create_next(' \
+    src/http/ngx_http_upstream.h; then
+    have=NGX_HAVE_HTTP_UPSTREAM_CREATE_NEXT . auto/have
+fi
+
 PROXY_FILTER_INCS="$ngx_addon_dir"
 
 PROXY_FILTER_SRCS="                                                          \

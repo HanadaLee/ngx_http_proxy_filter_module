@@ -20,7 +20,7 @@ select STDOUT; $| = 1;
 
 my $t = Test::Nginx->new()->has(qw/http proxy rewrite http_v2
 	ngx_http_proxy_filter_module/)
-	->plan(28);
+	->plan(30);
 
 my $core_expr = $ENV{TEST_NGINX_UPSTREAM_EXPR} // 0;
 my $config = <<'EOF';
@@ -34,6 +34,12 @@ events {
 
 http {
     %%TEST_GLOBALS_HTTP%%
+
+    map $upstream_status $attempt {
+        volatile;
+        default first;
+        ~307    next;
+    }
 
     upstream retry_backend {
         server 127.0.0.1:8083 max_fails=0;
@@ -51,6 +57,11 @@ http {
         server_name  backend;
         http2 on;
 
+        location = /continue {
+            if ($http_x_attempt = first) { return 307 /next; }
+            return 200 "second hop";
+        }
+
         location = /body {
             return 200 lower-body;
         }
@@ -65,6 +76,14 @@ http {
         server_name  localhost;
 
         %%CORE_EXPR%%
+
+        location = /continue {
+            proxy_filter_test on;
+            proxy_filter_test_response_header on;
+            proxy_set_header X-Attempt $attempt;
+            add_header X-Attempts $upstream_status always;
+            proxy_pass http://127.0.0.1:8081;
+        }
 
         location = /basic {
             proxy_filter_test on;
@@ -241,6 +260,16 @@ like(response('/access'), qr/^HTTP\/1\.1 418 /,
 	'access phase status aborts proxying');
 like(response('/header'), qr/^X-Proxy-Filter-Response: set\x0d?$/mi,
 	'header phase adds an upstream response header');
+
+my $continued = response('/continue');
+if ($ENV{TEST_NGINX_CONTINUATION}) {
+	like($continued, qr/^X-Attempts: 307 : 200\x0d?$/mi,
+		'header consumer starts a separate upstream hop');
+	is(http_content($continued), 'second hop', 'only the final body is sent');
+} else {
+	like($continued, qr/^HTTP\/1\.1 307 /, 'redirect without continuation');
+	like($continued, qr/^X-Attempts: 307\x0d?$/mi, 'only the original hop');
+}
 
 is(body('/body-buffered'), 'LOWER-BODY',
 	'body phase transforms buffered response chunks');

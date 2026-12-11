@@ -13,7 +13,7 @@ configure_args=(
     --with-http_v2_module
 )
 
-if [[ "${TEST_CORE:-nginx}" == without-ext ]]; then
+if [[ "${TEST_CORE:-nginx}" == *without-ext ]]; then
     configure_args+=(--without-ext)
 fi
 
@@ -32,6 +32,14 @@ configure=./configure
 [[ -f "$configure" ]] || configure=auto/configure
 sh "$configure" "${configure_args[@]}"
 make -j"${TEST_BUILD_JOBS:-$(getconf _NPROCESSORS_ONLN)}"
+
+export TEST_NGINX_CONTINUATION=0
+if [[ "${TEST_CORE:-nginx}" != *without-ext ]] \
+    && grep -q '^ngx_int_t ngx_http_upstream_create_next(' src/http/ngx_http_upstream.h
+then
+    grep -q '^#define NGX_HAVE_HTTP_UPSTREAM_CREATE_NEXT  *1$' objs/ngx_auto_config.h
+    export TEST_NGINX_CONTINUATION=1
+fi
 
 export TEST_NGINX_UPSTREAM_EXPR=0
 if [[ "$TEST_NGINX_EXPR" == 1 ]] && grep -q '^#define NGX_EXT  *1$' objs/ngx_auto_config.h; then

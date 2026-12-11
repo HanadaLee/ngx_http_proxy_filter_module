@@ -18,12 +18,12 @@
 ## Requirements
 
 - nginx with **HTTP proxy module** enabled.
-- nginx 1.31.8 with the bundled core patch applied.
+- The matching proxy patch: `nginx-1.31.8+.patch` for native nginx or `nginx-ext-1.31.9+.patch` for the extended request builder.
 - Must be compiled as a **static module** (`--add-module`), dynamic module (`--add-dynamic-module`) is not supported.
 
 ## Installation
 
-The application script selects the patch matching the request builder. Apply it before compiling the module:
+Apply the patch for the target proxy request builder before compiling the module:
 
 ```bash
 bash /path/to/ngx_http_proxy_filter_module/util/apply-nginx-patches.sh /path/to/nginx
@@ -42,6 +42,10 @@ Include the header file:
 ```c
 #include <ngx_http_proxy_filter_module.h>
 ```
+
+### Continue after response headers
+
+On cores with upstream continuation support, an HTTP/1.x proxy header filter can set `process_response` on the proxy context. This callback runs after the proxy header filters. Return `NGX_DECLINED` to continue processing the response. To start another hop, call `ngx_http_proxy_create_next(r)`, configure the new upstream, call `ngx_http_upstream_init(r)`, and return `NGX_DONE`.
 
 ### Attach a Handler
 

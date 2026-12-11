@@ -34,6 +34,9 @@ static ngx_int_t ngx_http_proxy_filter_test_request_second(
     ngx_http_request_t *r, ngx_http_proxy_filter_ctx_t *ctx);
 static ngx_int_t ngx_http_proxy_filter_test_header(ngx_http_request_t *r,
     ngx_http_proxy_filter_ctx_t *ctx);
+#if (NGX_HAVE_HTTP_UPSTREAM_CREATE_NEXT)
+static ngx_int_t ngx_http_proxy_filter_test_continue(ngx_http_request_t *r);
+#endif
 static ngx_int_t ngx_http_proxy_filter_test_body(ngx_http_request_t *r,
     ngx_http_proxy_filter_ctx_t *ctx);
 static ngx_int_t ngx_http_proxy_filter_test_finalize(ngx_http_request_t *r,
@@ -246,6 +249,9 @@ ngx_http_proxy_filter_test_header(ngx_http_request_t *r,
     ngx_http_proxy_filter_ctx_t *ctx)
 {
     ngx_http_proxy_filter_test_loc_conf_t  *ptcf;
+#if (NGX_HAVE_HTTP_UPSTREAM_CREATE_NEXT)
+    ngx_http_proxy_ctx_t                   *pctx;
+#endif
 
     ptcf = ngx_http_get_module_loc_conf(r,
                                         ngx_http_proxy_filter_test_module);
@@ -253,6 +259,16 @@ ngx_http_proxy_filter_test_header(ngx_http_request_t *r,
     if (!ptcf->enabled || !ptcf->response_header) {
         return NGX_DECLINED;
     }
+
+#if (NGX_HAVE_HTTP_UPSTREAM_CREATE_NEXT)
+    if (ctx->headers_in->status_n == NGX_HTTP_TEMPORARY_REDIRECT
+        && r->upstream->output.tag == (ngx_buf_tag_t) &ngx_http_proxy_module
+        && !r->upstream->continuation)
+    {
+        pctx = ngx_http_get_module_ctx(r, ngx_http_proxy_module);
+        pctx->process_response = ngx_http_proxy_filter_test_continue;
+    }
+#endif
 
     if (ngx_http_proxy_filter_test_add_header(r, ctx->headers,
             &ngx_http_proxy_filter_test_response_name,
@@ -264,6 +280,33 @@ ngx_http_proxy_filter_test_header(ngx_http_request_t *r,
 
     return NGX_DECLINED;
 }
+
+
+#if (NGX_HAVE_HTTP_UPSTREAM_CREATE_NEXT)
+
+static ngx_int_t
+ngx_http_proxy_filter_test_continue(ngx_http_request_t *r)
+{
+    ngx_int_t             rc;
+    ngx_http_upstream_t  *u;
+
+    u = r->upstream;
+    rc = ngx_http_proxy_create_next(r);
+    if (rc != NGX_OK) {
+        if (u->cleanup != NULL) {
+            return rc;
+        }
+
+        ngx_http_finalize_request(r, rc);
+        return NGX_DONE;
+    }
+
+    ngx_http_upstream_init(r);
+
+    return NGX_DONE;
+}
+
+#endif
 
 
 static ngx_int_t
