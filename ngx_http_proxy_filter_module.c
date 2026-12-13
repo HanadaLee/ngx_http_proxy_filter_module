@@ -392,9 +392,17 @@ ngx_http_proxy_filter_event_pipe_body_hook(ngx_http_request_t *r,
 void
 ngx_http_proxy_filter_finalize_hook(ngx_http_request_t *r, ngx_int_t rc)
 {
-    ngx_uint_t                           phase;
-    ngx_http_proxy_filter_ctx_t          ctx;
-    ngx_http_proxy_filter_request_ctx_t *rctx;
+    ngx_uint_t                            phase;
+    ngx_http_proxy_filter_ctx_t           ctx;
+    ngx_http_proxy_filter_main_conf_t    *pmcf;
+    ngx_http_proxy_filter_request_ctx_t  *rctx;
+
+    phase = NGX_HTTP_PROXY_FINALIZE_REQUEST_FILTER;
+
+    pmcf = ngx_http_get_module_main_conf(r, ngx_http_proxy_filter_module);
+    if (pmcf == NULL || pmcf->phases[phase].nelts == 0) {
+        return;
+    }
 
     rctx = ngx_http_get_module_ctx(r, ngx_http_proxy_filter_module);
 
@@ -416,8 +424,6 @@ ngx_http_proxy_filter_finalize_hook(ngx_http_request_t *r, ngx_int_t rc)
 
     ngx_memzero(&ctx, sizeof(ngx_http_proxy_filter_ctx_t));
     ctx.rc = rc;
-
-    phase = NGX_HTTP_PROXY_FINALIZE_REQUEST_FILTER;
 
     (void) ngx_http_proxy_filter_run_phase(r, phase, &ctx, NULL);
 }
