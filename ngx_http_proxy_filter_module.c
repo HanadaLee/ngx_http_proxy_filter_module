@@ -101,10 +101,14 @@ static ngx_http_proxy_filter_header_t  ngx_http_proxy_filter_headers[] = {
     { ngx_string("Cache-Control"),
       offsetof(ngx_http_upstream_headers_in_t, cache_control), 1 },
 #if (NGX_EXT && NGX_HTTP_CACHE)
+#ifdef NGX_HTTP_UPSTREAM_IGN_CDN_CC
     { ngx_string("CDN-Cache-Control"),
       offsetof(ngx_http_upstream_headers_in_t, cdn_cache_control), 1 },
+#endif
+#ifdef NGX_HTTP_UPSTREAM_IGN_PRAGMA
     { ngx_string("Pragma"),
       offsetof(ngx_http_upstream_headers_in_t, pragma), 1 },
+#endif
 #endif
     { ngx_string("Set-Cookie"),
       offsetof(ngx_http_upstream_headers_in_t, set_cookie), 1 },
