@@ -830,17 +830,17 @@ index 10b5b75..f48a271 100644
      ngx_http_request_t         *r;
      ngx_http_proxy_ctx_t       *ctx;
      ngx_http_proxy_loc_conf_t  *plcf;
-@@ -2271,6 +2816,10 @@ ngx_http_proxy_chunked_filter(ngx_event_pipe_t *p, ngx_buf_t *buf)
+@@ -2245,6 +2790,10 @@ ngx_http_proxy_chunked_filter(ngx_event_pipe_t *p, ngx_buf_t *buf)
  
-     plcf = ngx_http_get_module_loc_conf(r, ngx_http_proxy_module);
+     b = NULL;
  
 +#if (NGX_HTTP_PROXY_FILTER)
 +    filter = p->in ? p->last_in : &p->in;
 +#endif
 +
-     prev = &buf->shadow;
+     if (ctx->trailers) {
+         rc = ngx_http_proxy_process_trailer(r, buf);
  
-     for ( ;; ) {
 @@ -2388,6 +2937,16 @@ free_buf:
          ngx_log_debug2(NGX_LOG_DEBUG_EVENT, p->log, 0,
                         "input buf %p %z", b->pos, b->last - b->pos);
