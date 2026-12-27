@@ -7,6 +7,7 @@
 - **Multi-Phase Filtering**: Attach handlers at distinct stages of the proxy request lifecycle:
   - **Access Filter** — Execute access control checks before forwarding the request.
   - **Request Filter** — Inspect or modify upstream request headers.
+  - **Post-Request Filter** — Check the outgoing headers after request filters finish.
   - **Header Filter** — Inspect or modify upstream response headers.
   - **Body Filter** — Inspect or modify upstream response body chunks.
   - **Finalize Request Filter** — Execute cleanup or logging logic when the request is finalized.
@@ -58,11 +59,14 @@ filter main conf phase array during `postconfiguration`.
 typedef enum {
     NGX_HTTP_PROXY_ACCESS_FILTER = 0,      /* Access control */
     NGX_HTTP_PROXY_REQUEST_FILTER,         /* Upstream request headers */
+    NGX_HTTP_PROXY_POST_REQUEST_FILTER,    /* Final request header checks */
     NGX_HTTP_PROXY_HEADER_FILTER,          /* Upstream response headers */
     NGX_HTTP_PROXY_BODY_FILTER,            /* Upstream response body */
     NGX_HTTP_PROXY_FINALIZE_REQUEST_FILTER /* Request finalization */
 } ngx_http_proxy_filter_phase_e;
 ```
+
+Handlers run in reverse registration order within a phase. The post-request phase runs after successful request filtering, including an early `NGX_OK`, before header sizing and serialization. It shares the request header list. URI and method setters are available only in the request phase.
 
 ### Handler Signature
 
@@ -76,7 +80,7 @@ The `ctx` structure provides context for the current phase:
 | Field | Available In | Description |
 |-------|--------------|-------------|
 | `phase` | All | Current phase identifier. |
-| `headers` | Request / Header | Pointer to the headers list. |
+| `headers` | Request / Post-request / Header | Pointer to the headers list. |
 | `headers_in` | Header | Pointer to `ngx_http_upstream_headers_in_t`. |
 | `body` | Body | Pointer to the response body chain. |
 | `rc` | Finalize | The finalization status code. |

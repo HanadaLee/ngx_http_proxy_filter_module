@@ -20,7 +20,7 @@ select STDOUT; $| = 1;
 
 my $t = Test::Nginx->new()->has(qw/http proxy rewrite http_v2
 	ngx_http_proxy_filter_module/)
-	->plan(30);
+	->plan(42);
 
 my $core_expr = $ENV{TEST_NGINX_UPSTREAM_EXPR} // 0;
 my $config = <<'EOF';
@@ -64,6 +64,25 @@ http {
 
         location = /body {
             return 200 lower-body;
+        }
+
+        location = /header-index {
+            default_type text/plain;
+            add_header Set-Cookie "sid=proxy42; Path=/" always;
+            return 200 ok;
+        }
+
+        location = /header-multi {
+            default_type text/plain;
+            add_header WWW-Authenticate 'Basic realm="a"' always;
+            add_header WWW-Authenticate 'Bearer realm="b"' always;
+            add_header Set-Cookie "a=1" always;
+            add_header Set-Cookie "b=2" always;
+            return 200 ok;
+        }
+
+        location = /post-request {
+            return 200 "$http_x_proxy_filter_post|$http_x_proxy_filter_first|$http_x_proxy_filter_second";
         }
 
         location / {
@@ -121,9 +140,80 @@ http {
             proxy_pass http://127.0.0.1:8081;
         }
 
+        location = /header-index {
+            proxy_filter_test on;
+            proxy_filter_test_inspect_headers on;
+            add_header X-Upstream-Sid $upstream_cookie_sid always;
+            proxy_pass http://127.0.0.1:8081;
+        }
+
+        location = /h2-header-index {
+            proxy_filter_test on;
+            proxy_filter_test_inspect_headers on;
+            proxy_http_version 2;
+            add_header X-Upstream-Sid $upstream_cookie_sid always;
+            proxy_pass http://127.0.0.1:8081/header-index;
+        }
+
+        location = /h2-header-only-uri {
+            proxy_filter_test on;
+            proxy_filter_test_skip_request on;
+            proxy_filter_test_inspect_headers on;
+            proxy_http_version 2;
+            proxy_pass http://127.0.0.1:8081/header-index;
+        }
+
+        location = /header-multi {
+            proxy_filter_test on;
+            proxy_filter_test_inspect_multi on;
+            proxy_pass http://127.0.0.1:8081;
+        }
+
+        location = /h2-header-multi {
+            proxy_filter_test on;
+            proxy_filter_test_inspect_multi on;
+            proxy_http_version 2;
+            proxy_pass http://127.0.0.1:8081/header-multi;
+        }
+
+        location = /post-request {
+            proxy_filter_test on;
+            proxy_filter_test_stop on;
+            proxy_filter_test_post_request on;
+            proxy_pass http://127.0.0.1:8081;
+        }
+
+        location = /h2-post-request {
+            proxy_filter_test on;
+            proxy_filter_test_stop on;
+            proxy_filter_test_post_request on;
+            proxy_http_version 2;
+            proxy_pass http://127.0.0.1:8081/post-request;
+        }
+
         location = /body-buffered {
             proxy_filter_test on;
             proxy_filter_test_body_uppercase on;
+            proxy_pass http://127.0.0.1:8081/body;
+        }
+
+        location = /body-replace {
+            proxy_filter_test on;
+            proxy_filter_test_body_mode replace;
+            proxy_set_header Connection close;
+            proxy_pass http://127.0.0.1:8081/body;
+        }
+
+        location = /body-drop {
+            proxy_filter_test on;
+            proxy_filter_test_body_mode drop;
+            proxy_set_header Connection close;
+            proxy_pass http://127.0.0.1:8081/body;
+        }
+
+        location = /body-split {
+            proxy_filter_test on;
+            proxy_filter_test_body_mode split;
             proxy_pass http://127.0.0.1:8081/body;
         }
 
@@ -261,6 +351,37 @@ like(response('/access'), qr/^HTTP\/1\.1 418 /,
 like(response('/header'), qr/^X-Proxy-Filter-Response: set\x0d?$/mi,
 	'header phase adds an upstream response header');
 
+my $indexed = response('/header-index');
+like($indexed,
+	qr{^X-Proxy-Filter-Indexed: text/plain\|sid=proxy42; Path=/\|GET\|/header-index\x0d?$}mi,
+	'header phase exposes indexed response headers and request metadata');
+like($indexed, qr/^X-Upstream-Sid: proxy42\x0d?$/mi,
+	'final upstream header handlers populate upstream cookie variables');
+
+my $h2_indexed = response('/h2-header-index');
+like($h2_indexed,
+	qr{^X-Proxy-Filter-Indexed: text/plain\|sid=proxy42; Path=/\|GET\|/header-index\x0d?$}mi,
+	'HTTP/2 header phase exposes indexed response headers and request metadata');
+like($h2_indexed, qr/^X-Upstream-Sid: proxy42\x0d?$/mi,
+	'HTTP/2 final upstream header handlers populate upstream cookie variables');
+
+like(response('/h2-header-only-uri'),
+	qr{^X-Proxy-Filter-Indexed: text/plain\|sid=proxy42; Path=/\|GET\|/header-index\x0d?$}mi,
+	'HTTP/2 header phase exposes URI even without request-phase get_uri');
+
+like(response('/header-multi'),
+	qr{^X-Proxy-Filter-Multi: Basic realm="a",Bearer realm="b"\|a=1,b=2\|"first"\|1\x0d?$}mi,
+	'header index chains multi-value headers, Connection, and first-wins single headers');
+
+like(response('/h2-header-multi'),
+	qr{^X-Proxy-Filter-Multi: Basic realm="a",Bearer realm="b"\|a=1,b=2\|"first"\|1\x0d?$}mi,
+	'HTTP/2 header index chains multi-value headers, Connection, and first-wins single headers');
+
+is(body('/post-request'), 'GET|127.0.0.1:8081|/post-request||1',
+	'post-request phase runs after early NGX_OK with read-only request metadata');
+is(body('/h2-post-request'), 'GET|127.0.0.1:8081|/post-request||1',
+	'HTTP/2 post-request phase runs after early NGX_OK with read-only request metadata');
+
 my $continued = response('/continue');
 if ($ENV{TEST_NGINX_CONTINUATION}) {
 	like($continued, qr/^X-Attempts: 307 : 200\x0d?$/mi,
@@ -273,6 +394,12 @@ if ($ENV{TEST_NGINX_CONTINUATION}) {
 
 is(body('/body-buffered'), 'LOWER-BODY',
 	'body phase transforms buffered response chunks');
+is(body('/body-replace'), 'REPLACED',
+	'body phase replaces buffered response with new pool buffer');
+is(body('/body-drop'), '',
+	'body phase drops buffered response chunks cleanly');
+is(body('/body-split'), '-bodylower',
+	'body phase splits and reorders buffered slices safely');
 is(body('/body-unbuffered'), 'LOWER-BODY',
 	'body phase transforms non-buffered response chunks');
 

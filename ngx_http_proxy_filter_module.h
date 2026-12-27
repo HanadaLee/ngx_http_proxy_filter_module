@@ -22,6 +22,7 @@
 typedef enum {
     NGX_HTTP_PROXY_ACCESS_FILTER = 0,
     NGX_HTTP_PROXY_REQUEST_FILTER,
+    NGX_HTTP_PROXY_POST_REQUEST_FILTER,
     NGX_HTTP_PROXY_HEADER_FILTER,
     NGX_HTTP_PROXY_BODY_FILTER,
     NGX_HTTP_PROXY_FINALIZE_REQUEST_FILTER
@@ -33,26 +34,26 @@ typedef ngx_int_t (*ngx_http_proxy_filter_uri_pt)(ngx_http_request_t *r,
 
 
 typedef struct {
-    ngx_array_t             phases[NGX_HTTP_PROXY_FINALIZE_REQUEST_FILTER + 1];
+    ngx_array_t  phases[NGX_HTTP_PROXY_FINALIZE_REQUEST_FILTER + 1];
 } ngx_http_proxy_filter_main_conf_t;
 
 
 typedef struct {
-    ngx_uint_t              phase;
+    ngx_uint_t                       phase;
 
-    ngx_list_t             *headers;
+    ngx_list_t                      *headers;
 
-    size_t                  uri_len;
+    size_t                           uri_len;
 
     ngx_http_proxy_filter_uri_pt     uri_handler;
 
-    ngx_uint_t              method_set;
+    ngx_uint_t                       method_set;
 
     ngx_http_upstream_headers_in_t  *headers_in;
 
-    ngx_chain_t           **body;
+    ngx_chain_t                    **body;
 
-    ngx_int_t               rc;
+    ngx_int_t                        rc;
 } ngx_http_proxy_filter_ctx_t;
 
 
